@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SVG Drawing Tool</title>
+
+<style>
+*{
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+  font-family:'Segoe UI',sans-serif;
+}
+
+body{
+  min-height:100vh;
+  background:linear-gradient(135deg,#667eea,#764ba2);
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  padding:2vh;
+}
+
+.app{
+  width:95vw;
+  max-width:1200px;
+  background:white;
+  border-radius:20px;
+  box-shadow:0 20px 40px rgba(0,0,0,0.25);
+  padding:20px;
+}
+
+h1{
+  text-align:center;
+  margin-bottom:15px;
+}
+
+.toolbar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:10px;
+  justify-content:center;
+  margin-bottom:15px;
+}
+
+button, select, input[type="color"]{
+  padding:8px 14px;
+  border:none;
+  border-radius:10px;
+  cursor:pointer;
+  font-weight:600;
+  transition:0.25s;
+}
+
+button{
+  background:#667eea;
+  color:white;
+}
+
+button:hover{
+  transform:translateY(-2px);
+  box-shadow:0 5px 15px rgba(0,0,0,0.2);
+}
+
+#undo{
+  background:#ff6b6b;
+}
+
+.canvas-wrapper{
+  width:100%;
+  height:65vh;
+  border-radius:15px;
+  overflow:hidden;
+  border:3px dashed #ccc;
+}
+
+svg{
+  width:100%;
+  height:100%;
+  background:linear-gradient(120deg,#fdfbfb,#ebedee);
+  cursor:crosshair;
+}
+
+</style>
+</head>
+<body>
+
+<div class="app">
+  <h1>🎨 Interactive SVG Drawing Tool</h1>
+
+  <div class="toolbar">
+    <select id="shape">
+      <option value="free">Free Draw</option>
+      <option value="rect">Rectangle</option>
+      <option value="circle">Circle</option>
+      <option value="line">Line</option>
+    </select>
+
+    <label>Color:
+      <input type="color" id="color" value="#000000">
+    </label>
+
+    <button id="undo">Undo</button>
+    <button id="clear">Clear</button>
+  </div>
+
+  <div class="canvas-wrapper">
+    <svg id="canvas"></svg>
+  </div>
+</div>
+
+<script>
+const svg = document.getElementById('canvas');
+const shapeSelect = document.getElementById('shape');
+const colorPicker = document.getElementById('color');
+const undoBtn = document.getElementById('undo');
+const clearBtn = document.getElementById('clear');
+
+let drawing = false;
+let startX, startY, element;
+let history = [];
+
+function getMousePos(evt){
+  const rect = svg.getBoundingClientRect();
+  return {
+    x: evt.clientX - rect.left,
+    y: evt.clientY - rect.top
+  };
+}
+
+svg.addEventListener('mousedown', e => {
+  drawing = true;
+  const pos = getMousePos(e);
+  startX = pos.x;
+  startY = pos.y;
+
+  const color = colorPicker.value;
+  const shape = shapeSelect.value;
+
+  if(shape === 'free'){
+    element = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    element.setAttribute('stroke', color);
+    element.setAttribute('fill', 'none');
+    element.setAttribute('stroke-width', 3);
+    element.setAttribute('d', `M ${startX} ${startY}`);
+  }
+
+  if(shape === 'rect'){
+    element = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    element.setAttribute('x', startX);
+    element.setAttribute('y', startY);
+    element.setAttribute('width', 0);
+    element.setAttribute('height', 0);
+    element.setAttribute('fill', 'transparent');
+    element.setAttribute('stroke', color);
+    element.setAttribute('stroke-width', 3);
+  }
+
+  if(shape === 'circle'){
+    element = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    element.setAttribute('cx', startX);
+    element.setAttribute('cy', startY);
+    element.setAttribute('r', 0);
+    element.setAttribute('fill', 'transparent');
+    element.setAttribute('stroke', color);
+    element.setAttribute('stroke-width', 3);
+  }
+
+  if(shape === 'line'){
+    element = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    element.setAttribute('x1', startX);
+    element.setAttribute('y1', startY);
+    element.setAttribute('x2', startX);
+    element.setAttribute('y2', startY);
+    element.setAttribute('stroke', color);
+    element.setAttribute('stroke-width', 3);
+  }
+
+  svg.appendChild(element);
+  history.push(element);
+});
+
+svg.addEventListener('mousemove', e => {
+  if(!drawing) return;
+
+  const pos = getMousePos(e);
+  const shape = shapeSelect.value;
+
+  if(shape === 'free'){
+    const d = element.getAttribute('d');
+    element.setAttribute('d', d + ` L ${pos.x} ${pos.y}`);
+  }
+
+  if(shape === 'rect'){
+    element.setAttribute('width', Math.abs(pos.x - startX));
+    element.setAttribute('height', Math.abs(pos.y - startY));
+    element.setAttribute('x', Math.min(pos.x, startX));
+    element.setAttribute('y', Math.min(pos.y, startY));
+  }
+
+  if(shape === 'circle'){
+    const radius = Math.sqrt(
+      Math.pow(pos.x - startX,2) + Math.pow(pos.y - startY,2)
+    );
+    element.setAttribute('r', radius);
+  }
+
+  if(shape === 'line'){
+    element.setAttribute('x2', pos.x);
+    element.setAttribute('y2', pos.y);
+  }
+});
+
+svg.addEventListener('mouseup', () => drawing = false);
+svg.addEventListener('mouseleave', () => drawing = false);
+
+undoBtn.addEventListener('click', () => {
+  if(history.length > 0){
+    const last = history.pop();
+    svg.removeChild(last);
+  }
+});
+
+clearBtn.addEventListener('click', () => {
+  svg.innerHTML = '';
+  history = [];
+});
+
+</script>
+
+</body>
+</html>
